@@ -21,10 +21,10 @@ const KEY = "sf26_staff_key";
 export function TicketDesk() {
   const [key, setKey] = useState("");
   const [payMode, setPayMode] = useState<"upi" | "cash" | "star" | "bdfi">("upi");
-  const [f, setF] = useState({ name: "", phone: "", regId: "", utr: "", category: CATEGORIES[0].label, amount: String(CATEGORIES[0].fee) });
+  const [f, setF] = useState({ name: "", phone: "", email: "", regId: "", utr: "", category: CATEGORIES[0].label, amount: String(CATEGORIES[0].fee) });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [issued, setIssued] = useState<{ ticketNo: string; url: string; name: string; phone: string; category: string } | null>(null);
+  const [issued, setIssued] = useState<{ ticketNo: string; url: string; name: string; phone: string; email: string; category: string } | null>(null);
 
   useEffect(() => {
     try {
@@ -47,14 +47,14 @@ export function TicketDesk() {
       const res = await fetch("/api/ticket", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key, payMode, force, name: f.name, phone: f.phone, regId: f.regId, utr: f.utr, category: f.category, when: cat?.when ?? "", amount: Number(f.amount) }),
+        body: JSON.stringify({ key, payMode, force, name: f.name, phone: f.phone, email: f.email, regId: f.regId, utr: f.utr, category: f.category, when: cat?.when ?? "", amount: Number(f.amount) }),
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error ?? "Could not issue the ticket.");
       try {
         localStorage.setItem(KEY, key);
       } catch {}
-      setIssued({ ticketNo: d.ticketNo, url: d.url, name: f.name, phone: f.phone, category: f.category });
+      setIssued({ ticketNo: d.ticketNo, url: d.url, name: f.name, phone: f.phone, email: f.email, category: f.category });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -74,6 +74,9 @@ export function TicketDesk() {
         <p className="display mt-2 text-5xl text-gold">{issued.ticketNo}</p>
         <p className="mt-2 font-semibold">{issued.name}</p>
         <p className="text-sm text-muted">{issued.category}</p>
+        {issued.email && (
+          <p className="mt-2 text-xs text-wa font-semibold">📧 Ticket PDF auto-sent to {issued.email}</p>
+        )}
         <div className="mt-6 flex flex-col gap-3">
           <a
             href={waUrl}
@@ -100,7 +103,7 @@ export function TicketDesk() {
           <button
             onClick={() => {
               setIssued(null);
-              setF({ ...f, name: "", phone: "", regId: "", utr: "" });
+              setF({ ...f, name: "", phone: "", email: "", regId: "", utr: "" });
             }}
             className="btn btn-gold w-full"
           >
@@ -203,6 +206,12 @@ export function TicketDesk() {
           <input className={input} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value.replace(/\D/g, "").slice(-10) })} inputMode="numeric" placeholder="10 digits" />
         </label>
       </div>
+      <label className="block">
+        <span className="mb-2 block text-sm font-semibold">
+          Athlete Gmail / Email <span className="font-normal text-muted">(Optional — auto-sends ticket PDF to Gmail)</span>
+        </span>
+        <input className={input} type="email" value={f.email} onChange={set("email")} placeholder="athlete@gmail.com" />
+      </label>
       <label className="block">
         <span className="mb-2 block text-sm font-semibold">
           {payMode === "bdfi" ? "BDFI Boxing Weight Category (Boys & Girls)" : "Category"}

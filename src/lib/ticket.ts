@@ -159,6 +159,7 @@ export async function issueTicket(
     verifiedAt: istNow(),
     name: isTest ? `[TEST] ${p.name.replace(/^\[TEST\]\s*/i, "")}` : p.name,
     phone: p.phone,
+    email: p.email || "",
     callingPhone: p.callingPhone || "",
     category: isTest ? `[TEST] ${p.category}` : p.category,
     fee: p.amount,
@@ -250,6 +251,7 @@ export async function issueTicket(
       if (existing) {
         await updateRegistrationInFirestore(p.regId, {
           name: p.name,
+          ...(athleteEmail ? { email: athleteEmail } : {}),
           category: p.category,
           fee: p.amount,
           status: "Paid",

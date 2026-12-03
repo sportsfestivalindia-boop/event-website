@@ -40,10 +40,12 @@ export async function POST(req: Request) {
   if (!Number.isFinite(amount) || amount < 0 || amount > 1_00_000) return Response.json({ error: "Check the amount." }, { status: 400 });
 
   const assignedRegId = s("regId", 20).toUpperCase() || regId();
+  const email = s("email", 120).toLowerCase();
 
   const r = await issueTicket({
     name: s("name", 80),
     phone: s("phone", 10),
+    email: email || undefined,
     category: s("category"),
     when: s("when"),
     amount,
@@ -51,6 +53,7 @@ export async function POST(req: Request) {
     regId: assignedRegId,
     paymentMode: isBdfi ? "BDFI (Pay Anytime)" : isStar ? "Free (Star Category)" : isCash ? "Cash (Spot Registration)" : rawUtr ? "UPI" : "Verified (No UTR)",
     force,
+    forceNotifications: Boolean(email),
   }, req.url);
   if (!force && "duplicate" in r) return Response.json({ error: `This reference already has a ticket (${r.duplicate}). Do not issue another.` }, { status: 409 });
   return Response.json(r);
