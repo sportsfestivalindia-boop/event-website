@@ -1,7 +1,7 @@
 // Server only. Tickets are sealed (AES-256-GCM) with ADMIN_KEY, so a ticket link can't be faked or edited, and
 // personal details never sit readable in the URL. The ticket number is derived from the UTR, so one payment = one ticket.
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { CHAMPIONSHIPS } from "@/data/festival";
+import { whenForCategory } from "@/data/festival";
 import { istNow, toSheet } from "@/lib/sheet";
 import { sendTicketWhatsApp } from "@/lib/whatsapp";
 import { sendConfirmationEmail } from "@/lib/email";
@@ -105,7 +105,7 @@ export function unseal(token: string): Ticket | null {
 }
 
 /** Competition day(s) for a category label like "Marathon · Open". */
-export const whenFor = (category: string) => CHAMPIONSHIPS.find((c) => category.startsWith(c.sport))?.when ?? "";
+export const whenFor = (category: string) => whenForCategory(category);
 
 export interface IssueTicketParams {
   name: string;
@@ -311,7 +311,10 @@ export async function resolveTicket(token: string): Promise<Ticket | null> {
     return t;
   }
 
-  if (t) return t;
+  if (t) {
+    t.w = whenFor(t.c) || t.w;
+    return t;
+  }
 
   const raw = decodeURIComponent(token).trim();
   const regMatch = raw.match(/SF26-[0-9A-Z]{6}/i);
