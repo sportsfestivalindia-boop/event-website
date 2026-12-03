@@ -48,13 +48,13 @@ export function TicketLookup() {
         <input className={input} type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="current-password" />
       </label>
       <label className="block">
-        <span className="mb-2 block text-sm font-semibold">Registration ID or WhatsApp number</span>
+        <span className="mb-2 block text-sm font-semibold">Registration ID, Ticket No (SFT-...), Name, or WhatsApp number</span>
         <input
-          className={`${input} uppercase`}
+          className={`${input}`}
           value={query}
           onChange={(e) => { setQuery(e.target.value); setResult(null); setError(""); }}
           onKeyDown={(e) => e.key === "Enter" && lookup()}
-          placeholder="SF26-XXXXXX  or  10-digit number"
+          placeholder="SF26-XXXXXX, SFT-XXXXXXXX, Name, or 10-digit number"
         />
       </label>
       {error && <p className="rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
