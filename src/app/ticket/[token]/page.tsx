@@ -76,7 +76,7 @@ export default async function TicketPage({ params }: PageProps<"/ticket/[token]"
                   </div>
                 )}
                 <div className="text-xs text-muted">
-                  {inr(t.a)} paid · UTR ••••{t.u.slice(-4)}
+                  {t.a === 0 ? "Free Entry (Star Category)" : `${inr(t.a)} paid · UTR ••••${t.u.slice(-4)}`}
                   <br />
                   Issued {issued}
                 </div>

@@ -10,14 +10,16 @@ const CATEGORIES = CHAMPIONSHIPS.flatMap((c) =>
   c.divisions.flatMap((d) =>
     d.classes.map((k) => ({ label: `${c.sport} · ${d.name}${d.classes.length > 1 ? ` · ${k}` : ""}`, fee: d.fee ?? EVENT.fee, when: c.when })),
   ),
-).filter((x) => x.fee > 0);
+);
+
+const STAR_CATEGORY = CATEGORIES.find((c) => c.fee === 0);
 
 const input = "h-12 w-full rounded-lg border border-line bg-raise px-4 text-base outline-none focus:border-gold";
 const KEY = "sf26_staff_key";
 
 export function TicketDesk() {
   const [key, setKey] = useState("");
-  const [payMode, setPayMode] = useState<"upi" | "cash">("upi");
+  const [payMode, setPayMode] = useState<"upi" | "cash" | "star">("upi");
   const [f, setF] = useState({ name: "", phone: "", regId: "", utr: "", category: CATEGORIES[0].label, amount: String(CATEGORIES[0].fee) });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -33,7 +35,7 @@ export function TicketDesk() {
 
   const cat = useMemo(() => CATEGORIES.find((c) => c.label === f.category), [f.category]);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
-  const utrOk = payMode === "cash" || f.utr.length === 0 || /^\d{12}$/.test(f.utr);
+  const utrOk = payMode === "cash" || payMode === "star" || f.utr.length === 0 || /^\d{12}$/.test(f.utr);
   const ok = key.length >= 12 && f.name.trim().length > 1 && /^\d{10}$/.test(f.phone) && utrOk && !!cat;
 
   async function issue(force = false) {
@@ -115,20 +117,35 @@ export function TicketDesk() {
       </label>
 
       {/* Payment mode toggle */}
-      <div className="flex gap-2 rounded-lg border border-line p-1">
+      <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-line p-1">
         <button
           type="button"
           onClick={() => setPayMode("upi")}
-          className={`flex-1 rounded-md py-2 text-sm font-semibold transition-colors ${payMode === "upi" ? "bg-gold text-black" : "text-muted hover:text-white"}`}
+          className={`rounded-md py-2 px-2 text-xs sm:text-sm font-semibold transition-colors ${payMode === "upi" ? "bg-gold text-black" : "text-muted hover:text-white"}`}
         >
-          UPI / Bank transfer
+          UPI / Bank
         </button>
         <button
           type="button"
           onClick={() => setPayMode("cash")}
-          className={`flex-1 rounded-md py-2 text-sm font-semibold transition-colors ${payMode === "cash" ? "bg-gold text-black" : "text-muted hover:text-white"}`}
+          className={`rounded-md py-2 px-2 text-xs sm:text-sm font-semibold transition-colors ${payMode === "cash" ? "bg-gold text-black" : "text-muted hover:text-white"}`}
         >
           💵 Cash (Spot)
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setPayMode("star");
+            setF((prev) => ({
+              ...prev,
+              category: STAR_CATEGORY ? STAR_CATEGORY.label : prev.category,
+              amount: "0",
+              utr: "",
+            }));
+          }}
+          className={`rounded-md py-2 px-2 text-xs sm:text-sm font-semibold transition-colors ${payMode === "star" ? "bg-gold text-black" : "text-muted hover:text-white"}`}
+        >
+          ⭐ Star (Free)
         </button>
       </div>
 
@@ -144,6 +161,10 @@ export function TicketDesk() {
             <input className={`${input} tnum tracking-widest`} value={f.utr} onChange={(e) => setF({ ...f, utr: e.target.value.replace(/\D/g, "").slice(0, 12) })} inputMode="numeric" placeholder="12 digits (optional)" />
           </label>
         </>
+      ) : payMode === "star" ? (
+        <div className="rounded-lg border border-gold/40 bg-gold/10 p-3 text-sm">
+          <b>⭐ Star Category (Free Entry)</b> — physically disabled / para athletes do not need to pay. No UTR or payment needed; ticket will be issued immediately.
+        </div>
       ) : (
         <div className="rounded-lg border border-green-400/40 bg-green-400/10 p-3 text-sm">
           <b>Spot / Cash registration</b> — collect the full cash amount first, then issue the ticket. A unique reference number will be generated automatically.
@@ -162,10 +183,19 @@ export function TicketDesk() {
       </div>
       <label className="block">
         <span className="mb-2 block text-sm font-semibold">Category</span>
-        <select className={input} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value, amount: String(CATEGORIES.find((c) => c.label === e.target.value)?.fee ?? "") })}>
+        <select
+          className={input}
+          value={f.category}
+          onChange={(e) => {
+            const selected = CATEGORIES.find((c) => c.label === e.target.value);
+            const fee = selected?.fee ?? "";
+            if (selected?.fee === 0) setPayMode("star");
+            setF({ ...f, category: e.target.value, amount: String(fee) });
+          }}
+        >
           {CATEGORIES.map((c) => (
             <option key={c.label} value={c.label}>
-              {c.label} — {inr(c.fee)}
+              {c.label} — {c.fee === 0 ? "FREE (Star Category)" : inr(c.fee)}
             </option>
           ))}
         </select>
