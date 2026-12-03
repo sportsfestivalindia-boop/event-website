@@ -19,7 +19,7 @@ const KEY = "sf26_staff_key";
 
 export function TicketDesk() {
   const [key, setKey] = useState("");
-  const [payMode, setPayMode] = useState<"upi" | "cash" | "star">("upi");
+  const [payMode, setPayMode] = useState<"upi" | "cash" | "star" | "bdfi">("upi");
   const [f, setF] = useState({ name: "", phone: "", regId: "", utr: "", category: CATEGORIES[0].label, amount: String(CATEGORIES[0].fee) });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -35,7 +35,7 @@ export function TicketDesk() {
 
   const cat = useMemo(() => CATEGORIES.find((c) => c.label === f.category), [f.category]);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
-  const utrOk = payMode === "cash" || payMode === "star" || f.utr.length === 0 || /^\d{12}$/.test(f.utr);
+  const utrOk = payMode === "cash" || payMode === "star" || payMode === "bdfi" || f.utr.length === 0 || /^\d{12}$/.test(f.utr);
   const ok = key.length >= 12 && f.name.trim().length > 1 && /^\d{10}$/.test(f.phone) && utrOk && !!cat;
 
   async function issue(force = false) {
@@ -117,7 +117,7 @@ export function TicketDesk() {
       </label>
 
       {/* Payment mode toggle */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-lg border border-line p-1">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-lg border border-line p-1">
         <button
           type="button"
           onClick={() => setPayMode("upi")}
@@ -147,6 +147,19 @@ export function TicketDesk() {
         >
           ⭐ Star (Free)
         </button>
+        <button
+          type="button"
+          onClick={() => {
+            setPayMode("bdfi");
+            setF((prev) => ({
+              ...prev,
+              utr: "",
+            }));
+          }}
+          className={`rounded-md py-2 px-2 text-xs sm:text-sm font-semibold transition-colors ${payMode === "bdfi" ? "bg-gold text-black" : "text-muted hover:text-white"}`}
+        >
+          🏛️ BDFI
+        </button>
       </div>
 
       {payMode === "upi" ? (
@@ -164,6 +177,10 @@ export function TicketDesk() {
       ) : payMode === "star" ? (
         <div className="rounded-lg border border-gold/40 bg-gold/10 p-3 text-sm">
           <b>⭐ Star Category (Free Entry)</b> — physically disabled / para athletes do not need to pay. No UTR or payment needed; ticket will be issued immediately.
+        </div>
+      ) : payMode === "bdfi" ? (
+        <div className="rounded-lg border border-sky-400/40 bg-sky-400/10 p-3 text-sm">
+          <b>🏛️ BDFI (Pay Anytime)</b> — issue the ticket right now without waiting for payment or UTR. The athlete can pay anytime later (online via their ticket/payment link or at the venue).
         </div>
       ) : (
         <div className="rounded-lg border border-green-400/40 bg-green-400/10 p-3 text-sm">

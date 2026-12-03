@@ -97,7 +97,7 @@ export async function GET(_req: Request, { params }: RouteContext<"/ticket/[toke
                 <span style={{ fontFamily: "Anton", fontSize: 72, color: GOLD, letterSpacing: 4 }}>{t.t}</span>
                 {t.r && <span style={{ ...label, marginTop: 14 }}>Registration ID</span>}
                 {t.r && <span style={{ fontSize: 30, fontWeight: 700 }}>{t.r}</span>}
-                <span style={{ fontSize: 24, color: MUTED, marginTop: 18 }}>{t.a === 0 ? `Free Entry (Star Category) · Issued ${issued}` : `${inr(t.a)} paid · UTR ••••${t.u.slice(-4)} · Issued ${issued}`}</span>
+                <span style={{ fontSize: 24, color: MUTED, marginTop: 18 }}>{t.u.startsWith("6") ? `BDFI · Pay Anytime (${inr(t.a)}) · Issued ${issued}` : t.a === 0 ? `Free Entry (Star Category) · Issued ${issued}` : `${inr(t.a)} paid · UTR ••••${t.u.slice(-4)} · Issued ${issued}`}</span>
               </div>
               {/* eslint-disable-next-line @next/next/no-img-element -- rendered to PNG, not HTML */}
               <img src={qr} width={260} height={260} alt="" style={{ background: "#fff", borderRadius: 16, padding: 12 }} />

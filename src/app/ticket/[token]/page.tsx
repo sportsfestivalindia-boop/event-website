@@ -76,7 +76,11 @@ export default async function TicketPage({ params }: PageProps<"/ticket/[token]"
                   </div>
                 )}
                 <div className="text-xs text-muted">
-                  {t.a === 0 ? "Free Entry (Star Category)" : `${inr(t.a)} paid · UTR ••••${t.u.slice(-4)}`}
+                  {t.u.startsWith("6")
+                    ? `BDFI · Pay Anytime (${inr(t.a)})`
+                    : t.a === 0
+                      ? "Free Entry (Star Category)"
+                      : `${inr(t.a)} paid · UTR ••••${t.u.slice(-4)}`}
                   <br />
                   Issued {issued}
                 </div>
@@ -90,6 +94,14 @@ export default async function TicketPage({ params }: PageProps<"/ticket/[token]"
           </div>
         </div>
         <TicketActions token={token} regId={t.r} />
+        {t.u.startsWith("6") && t.r && (
+          <Link
+            href={`/pay?id=${t.r}`}
+            className="btn mt-3 w-full bg-sky-500 text-white hover:bg-sky-400 flex items-center justify-center gap-2 font-bold text-sm py-3 rounded-xl shadow-lg print:hidden"
+          >
+            💳 Pay Fee Online Anytime ({inr(t.a)})
+          </Link>
+        )}
         <a
           href={waTicketUrl}
           target="_blank"
