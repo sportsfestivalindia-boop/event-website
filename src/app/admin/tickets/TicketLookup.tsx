@@ -77,8 +77,24 @@ export function TicketLookup() {
               rel="noopener"
               className="btn btn-gold w-full text-center"
             >
-              Open ticket
+              Open & Print ticket
             </a>
+            <div className="grid grid-cols-2 gap-2">
+              <a
+                href={`/ticket/${result.regId}/image`}
+                download={`Ticket-${result.regId}.png`}
+                className="btn btn-line w-full text-center text-sm"
+              >
+                🖼️ Download PNG
+              </a>
+              <a
+                href={`/ticket/${result.regId}/pdf`}
+                download={`Ticket-${result.regId}.pdf`}
+                className="btn btn-line w-full text-center text-sm"
+              >
+                📄 Download PDF
+              </a>
+            </div>
             <a
               href={waUrl}
               target="_blank"

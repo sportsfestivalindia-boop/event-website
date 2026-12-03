@@ -331,9 +331,25 @@ export function AllTicketsDirectory() {
                                 target="_blank"
                                 rel="noopener"
                                 className="btn btn-line text-xs py-1 px-2.5"
-                                title="Open Ticket"
+                                title="View & Print Ticket"
                               >
                                 View
+                              </a>
+                              <a
+                                href={`${ticketLink}/image`}
+                                download={`Ticket-${a.regId || a.ticketNo}.png`}
+                                className="btn btn-line text-xs py-1 px-2"
+                                title="Download Ticket Image (PNG)"
+                              >
+                                IMG
+                              </a>
+                              <a
+                                href={`${ticketLink}/pdf`}
+                                download={`Ticket-${a.regId || a.ticketNo}.pdf`}
+                                className="btn btn-line text-xs py-1 px-2"
+                                title="Download Ticket PDF (For Printer)"
+                              >
+                                PDF
                               </a>
                               <a
                                 href={waUrl}

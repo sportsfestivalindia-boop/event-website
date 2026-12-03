@@ -8,6 +8,7 @@ import { sendConfirmationEmail } from "@/lib/email";
 import { generateDownloadToken } from "@/lib/download-token";
 import {
   getRegistrationFromFirestore,
+  getAllRegistrationsFromFirestore,
   updateRegistrationInFirestore,
   NotificationInfo,
 } from "@/lib/firebase";
@@ -265,4 +266,101 @@ export async function issueTicket(
   }
 
   return { ticketNo: t, url };
+}
+
+/**
+ * Resolves a ticket from either a sealed AES token OR a Registration ID / Ticket No / Phone / UTR
+ * by checking Firestore first and falling back to Google Sheet.
+ */
+export async function resolveTicket(token: string): Promise<Ticket | null> {
+  let t: Ticket | null = unseal(token);
+
+  if (t && t.r) {
+    const dbRec = await getRegistrationFromFirestore(t.r).catch(() => null);
+    if (dbRec) {
+      if (dbRec.name) t.n = dbRec.name;
+      if (dbRec.category) {
+        t.c = dbRec.category;
+        t.w = whenFor(dbRec.category);
+      }
+      if (typeof dbRec.fee === "number" && dbRec.fee > 0) t.a = dbRec.fee;
+      if (dbRec.utr) t.u = dbRec.utr;
+      if (dbRec.phone) t.p = dbRec.phone.replace(/\D/g, "").slice(-10);
+      if (dbRec.ticketNo) t.t = dbRec.ticketNo;
+    }
+    return t;
+  }
+
+  if (t) return t;
+
+  const raw = decodeURIComponent(token).trim();
+  const regMatch = raw.match(/SF26-[0-9A-Z]{6}/i);
+  const lookupId = regMatch ? regMatch[0].toUpperCase() : raw.toUpperCase();
+  const cleanDigits = raw.replace(/\D/g, "");
+
+  // 1. Try Firestore direct lookup by Reg ID
+  let dbRec = await getRegistrationFromFirestore(lookupId).catch(() => null);
+
+  // If not found directly, search all records for matching ticketNo, phone, UTR, or token substring
+  if (!dbRec) {
+    const all = await getAllRegistrationsFromFirestore().catch(() => []);
+    const tokenChunks = raw.split(/[/+_\-.]/).filter((s) => s.length >= 12);
+
+    dbRec =
+      all.find((r) => {
+        if (!r) return false;
+        if (r.regId && r.regId.toUpperCase() === lookupId) return true;
+        if (r.ticketNo && r.ticketNo.toUpperCase() === lookupId) return true;
+        if (cleanDigits.length === 10 && r.phone && r.phone.replace(/\D/g, "").slice(-10) === cleanDigits) return true;
+        if (cleanDigits.length >= 10 && r.utr && r.utr.includes(cleanDigits)) return true;
+        if (r.ticketUrl) {
+          for (const chunk of tokenChunks) {
+            if (r.ticketUrl.includes(chunk)) return true;
+          }
+          if (raw.length >= 16 && r.ticketUrl.includes(raw.slice(0, 16))) return true;
+        }
+        return false;
+      }) || null;
+  }
+
+  const isPaid =
+    dbRec &&
+    (dbRec.status?.toLowerCase() === "paid" ||
+      dbRec.status?.toLowerCase() === "verified" ||
+      dbRec.status?.toLowerCase() === "confirmed" ||
+      Boolean(dbRec.ticketNo));
+
+  if (dbRec && isPaid) {
+    return {
+      t: dbRec.ticketNo || ticketNo(dbRec.utr || dbRec.regId || lookupId),
+      n: dbRec.name,
+      c: dbRec.category,
+      w: whenFor(dbRec.category),
+      a: dbRec.fee || 5000,
+      u: dbRec.utr || "",
+      r: dbRec.regId || lookupId,
+      p: dbRec.phone ? dbRec.phone.replace(/\D/g, "").slice(-10) : undefined,
+      i: typeof dbRec.createdAt === "string" ? dbRec.createdAt : new Date().toISOString(),
+      isTest: dbRec.isTest,
+    };
+  }
+
+  // 2. Try Google Sheet lookup
+  const sheetRec = (await toSheet("lookup", { regId: lookupId }).catch(() => null)) as Record<string, unknown> | null;
+  const sheetStatus = String(sheetRec?.status || "").toLowerCase();
+  if (sheetRec?.ok && (sheetStatus === "verified" || sheetStatus === "paid" || sheetRec.ticketNo)) {
+    return {
+      t: (sheetRec.ticketNo as string) || ticketNo((sheetRec.utr as string) || lookupId),
+      n: String(sheetRec.name || "Athlete"),
+      c: String(sheetRec.category || ""),
+      w: whenFor(String(sheetRec.category || "")),
+      a: Number(sheetRec.fee) || 5000,
+      u: String(sheetRec.utr || ""),
+      r: String(sheetRec.regId || lookupId),
+      p: sheetRec.phone ? String(sheetRec.phone).replace(/\D/g, "").slice(-10) : undefined,
+      i: new Date().toISOString(),
+    };
+  }
+
+  return null;
 }

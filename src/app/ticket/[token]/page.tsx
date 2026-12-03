@@ -3,96 +3,15 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import { DOCUMENTS, EVENT } from "@/data/festival";
 import { inr } from "@/lib/format";
-import { unseal, whenFor, ticketNo, Ticket } from "@/lib/ticket";
-import { getRegistrationFromFirestore, getAllRegistrationsFromFirestore } from "@/lib/firebase";
-import { toSheet } from "@/lib/sheet";
+import { resolveTicket } from "@/lib/ticket";
 import { Icon, Wordmark, WhatsAppGlyph } from "@/components/icons";
+import { TicketActions } from "./TicketActions";
 
 export const metadata: Metadata = { title: "Your ticket · Sports Festival 2026", robots: { index: false, follow: false } };
 
 export default async function TicketPage({ params }: PageProps<"/ticket/[token]">) {
   const { token } = await params;
-  let t: Ticket | null = unseal(token);
-
-  if (!t) {
-    const raw = decodeURIComponent(token).trim();
-    const regMatch = raw.match(/SF26-[0-9A-Z]{6}/i);
-    const lookupId = regMatch ? regMatch[0].toUpperCase() : raw.toUpperCase();
-    const cleanDigits = raw.replace(/\D/g, "");
-
-    // 1. Try Firestore direct lookup by Reg ID
-    let dbRec = await getRegistrationFromFirestore(lookupId).catch(() => null);
-
-    // If not found directly, search all records for matching ticketNo, phone, UTR, or token substring
-    if (!dbRec) {
-      const all = await getAllRegistrationsFromFirestore().catch(() => []);
-      // Split raw token by non-alphanumeric chars (like / or _ or -) into substantial segments
-      const tokenChunks = raw.split(/[/+_\-.]/).filter((s) => s.length >= 12);
-
-      dbRec =
-        all.find((r) => {
-          if (!r) return false;
-          if (r.regId && r.regId.toUpperCase() === lookupId) return true;
-          if (r.ticketNo && r.ticketNo.toUpperCase() === lookupId) return true;
-          if (cleanDigits.length === 10 && r.phone && r.phone.replace(/\D/g, "").slice(-10) === cleanDigits) return true;
-          if (cleanDigits.length >= 10 && r.utr && r.utr.includes(cleanDigits)) return true;
-          if (r.ticketUrl) {
-            for (const chunk of tokenChunks) {
-              if (r.ticketUrl.includes(chunk)) return true;
-            }
-            if (raw.length >= 16 && r.ticketUrl.includes(raw.slice(0, 16))) return true;
-          }
-          return false;
-        }) || null;
-    }
-
-    const isPaid =
-      dbRec &&
-      (dbRec.status?.toLowerCase() === "paid" ||
-        dbRec.status?.toLowerCase() === "verified" ||
-        dbRec.status?.toLowerCase() === "confirmed" ||
-        Boolean(dbRec.ticketNo));
-
-    if (dbRec && isPaid) {
-      t = {
-        t: dbRec.ticketNo || ticketNo(dbRec.utr || dbRec.regId || lookupId),
-        n: dbRec.name,
-        c: dbRec.category,
-        w: whenFor(dbRec.category),
-        a: dbRec.fee || 5000,
-        u: dbRec.utr || "",
-        r: dbRec.regId || lookupId,
-        p: dbRec.phone ? dbRec.phone.replace(/\D/g, "").slice(-10) : undefined,
-        i: typeof dbRec.createdAt === "string" ? dbRec.createdAt : new Date().toISOString(),
-        isTest: dbRec.isTest,
-      };
-    } else {
-      // 2. Try Google Sheet lookup
-      const sheetRec = (await toSheet("lookup", { regId: lookupId }).catch(() => null)) as Record<string, unknown> | null;
-      const sheetStatus = String(sheetRec?.status || "").toLowerCase();
-      if (sheetRec?.ok && (sheetStatus === "verified" || sheetStatus === "paid" || sheetRec.ticketNo)) {
-        t = {
-          t: (sheetRec.ticketNo as string) || ticketNo((sheetRec.utr as string) || lookupId),
-          n: String(sheetRec.name || "Athlete"),
-          c: String(sheetRec.category || ""),
-          w: whenFor(String(sheetRec.category || "")),
-          a: Number(sheetRec.fee) || 5000,
-          u: String(sheetRec.utr || ""),
-          r: String(sheetRec.regId || lookupId),
-          p: sheetRec.phone ? String(sheetRec.phone).replace(/\D/g, "").slice(-10) : undefined,
-          i: new Date().toISOString(),
-        };
-      }
-    }
-  }
-
-  // If token was unsealed from legacy token without phone, look up phone
-  if (t && !t.p && t.r) {
-    const dbRec = await getRegistrationFromFirestore(t.r).catch(() => null);
-    if (dbRec?.phone) {
-      t.p = dbRec.phone.replace(/\D/g, "").slice(-10);
-    }
-  }
+  const t = await resolveTicket(token);
 
   if (!t)
     return (
@@ -170,24 +89,22 @@ export default async function TicketPage({ params }: PageProps<"/ticket/[token]"
             </p>
           </div>
         </div>
-        <a href={`/ticket/${token}/image`} download className="btn btn-gold mt-6 w-full">
-          Download ticket
-        </a>
+        <TicketActions token={token} regId={t.r} />
         <a
           href={waTicketUrl}
           target="_blank"
           rel="noopener noreferrer"
-          className="btn mt-3 w-full bg-wa text-white hover:brightness-110 flex items-center justify-center gap-2 cursor-pointer font-bold text-sm py-3 rounded-xl shadow-lg"
+          className="btn mt-3 w-full bg-wa text-white hover:brightness-110 flex items-center justify-center gap-2 cursor-pointer font-bold text-sm py-3 rounded-xl shadow-lg print:hidden"
         >
           <WhatsAppGlyph className="size-5" />
           <span>📲 Send Ticket to WhatsApp {cleanPhone ? `(+91 ${cleanPhone})` : ""}</span>
         </a>
-        <p className="mt-3 text-center text-xs text-muted">
+        <p className="mt-3 text-center text-xs text-muted print:hidden">
           {isTest ? "This is a test pass generated for live payment confirmation." : "Show this ticket (screenshot is fine) and your Government ID at the check-in desk."}
         </p>
 
         {!isTest && (
-          <div className="card mt-6 p-5">
+          <div className="card mt-6 p-5 print:hidden">
             <p className="text-sm font-semibold">Bring on event day</p>
             <ul className="mt-3 space-y-1.5 text-sm text-muted">
               {DOCUMENTS.map((d) => (
@@ -198,7 +115,7 @@ export default async function TicketPage({ params }: PageProps<"/ticket/[token]"
             </ul>
           </div>
         )}
-        <Link href="/" className="btn btn-line mt-8 w-full">
+        <Link href="/" className="btn btn-line mt-8 w-full print:hidden">
           Festival website
         </Link>
       </div>

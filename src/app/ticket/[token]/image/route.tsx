@@ -4,7 +4,7 @@ import { ImageResponse } from "next/og";
 import QRCode from "qrcode";
 import { EVENT } from "@/data/festival";
 import { inr } from "@/lib/format";
-import { unseal } from "@/lib/ticket";
+import { resolveTicket } from "@/lib/ticket";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,7 +50,7 @@ async function loadTicketAssets(): Promise<TicketAssets> {
 const INK = "#000000", GOLD = "#ffde00", ORANGE = "#ff4500", MUTED = "#ffffffaa", LINE = "#ffffff33";
 
 export async function GET(_req: Request, { params }: RouteContext<"/ticket/[token]/image">) {
-  const t = unseal((await params).token);
+  const t = await resolveTicket((await params).token);
   if (!t) return new Response("Ticket not valid", { status: 404 });
 
   const { anton, poppins, poppinsRupee, poppinsBold, poppinsBoldRupee, logo } = await loadTicketAssets();

@@ -80,8 +80,16 @@ export function TicketDesk() {
             <WhatsAppGlyph className="size-6" /> Send ticket on WhatsApp {cleanPhone ? `(+91 ${cleanPhone})` : ""}
           </a>
           <a href={issued.url} target="_blank" rel="noopener" className="btn btn-line w-full">
-            Open ticket
+            Open & Print ticket
           </a>
+          <div className="grid grid-cols-2 gap-2">
+            <a href={`${issued.url}/image`} download={`Ticket-${issued.ticketNo}.png`} className="btn btn-line w-full text-sm">
+              🖼️ Download PNG
+            </a>
+            <a href={`${issued.url}/pdf`} download={`Ticket-${issued.ticketNo}.pdf`} className="btn btn-line w-full text-sm">
+              📄 Download PDF
+            </a>
+          </div>
           <button onClick={() => navigator.clipboard?.writeText(issued.url)} className="text-sm text-muted underline">
             Copy ticket link
           </button>
