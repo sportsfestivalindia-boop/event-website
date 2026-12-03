@@ -210,6 +210,30 @@ export const CHAMPIONSHIPS: Championship[] = [
     when: "Starts Fri 4 Dec, 11 AM · Continues 5 & 6 Dec (9 AM–9 PM)",
     divisions: [
       {
+        id: "boxing-boys",
+        name: "Boys (BDFI)",
+        classes: ["47–50 kg", "50–55 kg", "55–60 kg", "60–65 kg", "65–70 kg", "70–75 kg", "75–80 kg", "80–85 kg", "85–90 kg", "+90 kg"],
+        prizes: [20000, 10000, 5000, 5000],
+        extras: [
+          { label: "Team Champion (Men)", prize: 100000 },
+          { label: "Best Boxer", prize: 30000 },
+          { label: "Best Loser", prize: 20000 },
+        ],
+        fee: BOXING_FEE,
+      },
+      {
+        id: "boxing-girls",
+        name: "Girls (BDFI)",
+        classes: ["46–48 kg", "48–51 kg", "51–54 kg", "54–57 kg", "57–60 kg", "60–65 kg", "65–70 kg", "70–75 kg", "75–80 kg", "+80 kg"],
+        prizes: [20000, 10000, 5000, 5000],
+        extras: [
+          { label: "Team Champion (Women)", prize: 100000 },
+          { label: "Best Boxer", prize: 30000 },
+          { label: "Best Loser", prize: 20000 },
+        ],
+        fee: BOXING_FEE,
+      },
+      {
         id: "boxing-open",
         name: "Open Category",
         classes: ["47–50 kg", "50–55 kg", "55–60 kg", "60–65 kg", "65–70 kg", "70–75 kg", "75–80 kg", "80–85 kg", "85–90 kg", "90 kg+"],

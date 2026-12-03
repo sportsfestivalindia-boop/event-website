@@ -13,6 +13,7 @@ const CATEGORIES = CHAMPIONSHIPS.flatMap((c) =>
 );
 
 const STAR_CATEGORY = CATEGORIES.find((c) => c.fee === 0);
+const BDFI_CATEGORIES = CATEGORIES.filter((c) => c.label.includes("(BDFI)"));
 
 const input = "h-12 w-full rounded-lg border border-line bg-raise px-4 text-base outline-none focus:border-gold";
 const KEY = "sf26_staff_key";
@@ -33,7 +34,8 @@ export function TicketDesk() {
     } catch {}
   }, []);
 
-  const cat = useMemo(() => CATEGORIES.find((c) => c.label === f.category), [f.category]);
+  const activeCategories = payMode === "bdfi" && BDFI_CATEGORIES.length > 0 ? BDFI_CATEGORIES : CATEGORIES;
+  const cat = useMemo(() => activeCategories.find((c) => c.label === f.category) || CATEGORIES.find((c) => c.label === f.category), [activeCategories, f.category]);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   const utrOk = payMode === "cash" || payMode === "star" || payMode === "bdfi" || f.utr.length === 0 || /^\d{12}$/.test(f.utr);
   const ok = key.length >= 12 && f.name.trim().length > 1 && /^\d{10}$/.test(f.phone) && utrOk && !!cat;
@@ -151,8 +153,11 @@ export function TicketDesk() {
           type="button"
           onClick={() => {
             setPayMode("bdfi");
+            const firstBdfi = BDFI_CATEGORIES[0];
             setF((prev) => ({
               ...prev,
+              category: firstBdfi ? firstBdfi.label : prev.category,
+              amount: firstBdfi ? String(firstBdfi.fee) : prev.amount,
               utr: "",
             }));
           }}
@@ -199,18 +204,20 @@ export function TicketDesk() {
         </label>
       </div>
       <label className="block">
-        <span className="mb-2 block text-sm font-semibold">Category</span>
+        <span className="mb-2 block text-sm font-semibold">
+          {payMode === "bdfi" ? "BDFI Boxing Weight Category (Boys & Girls)" : "Category"}
+        </span>
         <select
           className={input}
           value={f.category}
           onChange={(e) => {
-            const selected = CATEGORIES.find((c) => c.label === e.target.value);
+            const selected = activeCategories.find((c) => c.label === e.target.value);
             const fee = selected?.fee ?? "";
             if (selected?.fee === 0) setPayMode("star");
             setF({ ...f, category: e.target.value, amount: String(fee) });
           }}
         >
-          {CATEGORIES.map((c) => (
+          {activeCategories.map((c) => (
             <option key={c.label} value={c.label}>
               {c.label} — {c.fee === 0 ? "FREE (Star Category)" : inr(c.fee)}
             </option>
