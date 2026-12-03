@@ -33,8 +33,8 @@ export function TicketDesk() {
 
   const cat = useMemo(() => CATEGORIES.find((c) => c.label === f.category), [f.category]);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
-  const utrOk = payMode === "cash" || /^\d{12}$/.test(f.utr);
-  const ok = key.length >= 12 && f.name.trim().length > 1 && /^[6-9]\d{9}$/.test(f.phone) && utrOk && !!cat;
+  const utrOk = payMode === "cash" || f.utr.length === 0 || /^\d{12}$/.test(f.utr);
+  const ok = key.length >= 12 && f.name.trim().length > 1 && /^\d{10}$/.test(f.phone) && utrOk && !!cat;
 
   async function issue(force = false) {
     setError("");
@@ -135,11 +135,13 @@ export function TicketDesk() {
       {payMode === "upi" ? (
         <>
           <div className="rounded-lg border border-amber-400/40 bg-amber-400/10 p-3 text-sm">
-            Before issuing: open the <b>Yes Bank merchant app</b> and confirm this UTR received exactly the right amount. One UTR = one ticket.
+            Confirm payment was received. If you have the 12-digit UTR enter it below — or leave it blank if no UTR is available.
           </div>
           <label className="block">
-            <span className="mb-2 block text-sm font-semibold">UTR / UPI reference (from the screenshot)</span>
-            <input className={`${input} tnum tracking-widest`} value={f.utr} onChange={(e) => setF({ ...f, utr: e.target.value.replace(/\D/g, "").slice(0, 12) })} inputMode="numeric" placeholder="12 digits" />
+            <span className="mb-2 block text-sm font-semibold">
+              UTR / UPI reference <span className="font-normal text-muted">(Optional — leave blank if no UTR)</span>
+            </span>
+            <input className={`${input} tnum tracking-widest`} value={f.utr} onChange={(e) => setF({ ...f, utr: e.target.value.replace(/\D/g, "").slice(0, 12) })} inputMode="numeric" placeholder="12 digits (optional)" />
           </label>
         </>
       ) : (

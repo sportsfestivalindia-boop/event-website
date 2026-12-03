@@ -9,6 +9,7 @@ import { generateDownloadToken } from "@/lib/download-token";
 import {
   getRegistrationFromFirestore,
   getAllRegistrationsFromFirestore,
+  saveRegistrationToFirestore,
   updateRegistrationInFirestore,
   NotificationInfo,
 } from "@/lib/firebase";
@@ -243,19 +244,38 @@ export async function issueTicket(
       notifications.resendCount = (notifications.resendCount || 0) + 1;
     }
 
-    // 3. Update Firestore registration
+    // 3. Save or update Firestore registration
     if (p.regId) {
-      await updateRegistrationInFirestore(p.regId, {
-        name: p.name,
-        category: p.category,
-        fee: p.amount,
-        status: "Paid",
-        utr: p.utr,
-        ticketNo: t,
-        ticketUrl: url,
-        notifications,
-        ...(isTest ? { isTest: true } : {}),
-      });
+      const existing = await getRegistrationFromFirestore(p.regId);
+      if (existing) {
+        await updateRegistrationInFirestore(p.regId, {
+          name: p.name,
+          category: p.category,
+          fee: p.amount,
+          status: "Paid",
+          utr: p.utr,
+          ticketNo: t,
+          ticketUrl: url,
+          notifications,
+          ...(isTest ? { isTest: true } : {}),
+        });
+      } else {
+        await saveRegistrationToFirestore({
+          regId: p.regId,
+          name: p.name,
+          phone: p.phone,
+          email: p.email || "",
+          category: p.category,
+          fee: p.amount,
+          status: "Paid",
+          source: p.paymentMode || "Ticket Desk",
+          utr: p.utr,
+          ticketNo: t,
+          ticketUrl: url,
+          notifications,
+          ...(isTest ? { isTest: true } : {}),
+        });
+      }
     }
   };
 
