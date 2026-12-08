@@ -11,6 +11,7 @@ import {
   getAllRegistrationsFromFirestore,
   saveRegistrationToFirestore,
   updateRegistrationInFirestore,
+  findRegistrationByPhoneOrUtr,
   NotificationInfo,
 } from "@/lib/firebase";
 import { after } from "next/server";
@@ -151,35 +152,72 @@ export async function issueTicket(
 
   // Prefer the clean, permanent Reg ID link (e.g. /ticket/SF26-XXXXXX) so ticket URLs never wrap or truncate on WhatsApp
   const url = new URL(`/ticket/${p.regId || token}`, origin).toString();
-  const sheet = await toSheet("ticket", {
-    regId: p.regId ?? "",
-    utr: p.utr,
-    ticketNo: t,
-    ticketUrl: url,
-    verifiedAt: istNow(),
-    name: isTest ? `[TEST] ${p.name.replace(/^\[TEST\]\s*/i, "")}` : p.name,
-    phone: p.phone,
-    email: p.email || "",
-    callingPhone: p.callingPhone || "",
-    category: isTest ? `[TEST] ${p.category}` : p.category,
-    fee: p.amount,
-    status: isTest ? "TEST_VERIFIED" : "Verified",
-    force: p.force ? "true" : "",
-  });
 
-  if (!p.force && sheet?.duplicate) return { duplicate: String(sheet.duplicate) };
+  // 1. Fast duplicate check in Firestore (< 100ms) instead of blocking on Google Apps Script (up to 60s)
+  if (!p.force && p.utr) {
+    const dup = await findRegistrationByPhoneOrUtr(undefined, p.utr).catch(() => null);
+    if (
+      dup &&
+      (dup.status === "Paid" || dup.status === "Verified" || Boolean(dup.ticketNo)) &&
+      (!p.regId || dup.regId !== p.regId)
+    ) {
+      return { duplicate: `${dup.regId} · ${dup.name}` };
+    }
+  }
+
+  // 2. Save/update Firestore IMMEDIATELY so /ticket/[token] and Admin Directory show the ticket instantly
+  const existingRecord = p.regId ? await getRegistrationFromFirestore(p.regId).catch(() => null) : null;
+  if (p.regId) {
+    if (existingRecord) {
+      await updateRegistrationInFirestore(p.regId, {
+        name: p.name,
+        ...(p.email ? { email: p.email } : {}),
+        category: p.category,
+        fee: p.amount,
+        status: "Paid",
+        utr: p.utr,
+        ticketNo: t,
+        ticketUrl: url,
+        ...(isTest ? { isTest: true } : {}),
+      });
+    } else {
+      await saveRegistrationToFirestore({
+        regId: p.regId,
+        name: p.name,
+        phone: p.phone,
+        email: p.email || "",
+        category: p.category,
+        fee: p.amount,
+        status: "Paid",
+        source: p.paymentMode || "Ticket Desk",
+        utr: p.utr,
+        ticketNo: t,
+        ticketUrl: url,
+        ...(isTest ? { isTest: true } : {}),
+      });
+    }
+  }
 
   const runTicketTasks = async () => {
-    let athleteEmail = p.email;
-    let notifications: NotificationInfo = {};
+    let athleteEmail = p.email || existingRecord?.email;
+    const notifications: NotificationInfo = { ...(existingRecord?.notifications || {}) };
 
-    if (p.regId) {
-      const existing = await getRegistrationFromFirestore(p.regId);
-      if (existing) {
-        athleteEmail = athleteEmail || existing.email;
-        notifications = { ...(existing.notifications || {}) };
-      }
-    }
+    // Sync to Google Sheet in background so staff don't wait 5-60s at the desk
+    await toSheet("ticket", {
+      regId: p.regId ?? "",
+      utr: p.utr,
+      ticketNo: t,
+      ticketUrl: url,
+      verifiedAt: istNow(),
+      name: isTest ? `[TEST] ${p.name.replace(/^\[TEST\]\s*/i, "")}` : p.name,
+      phone: p.phone,
+      email: athleteEmail || "",
+      callingPhone: p.callingPhone || "",
+      category: isTest ? `[TEST] ${p.category}` : p.category,
+      fee: p.amount,
+      status: isTest ? "TEST_VERIFIED" : "Verified",
+      force: p.force ? "true" : "",
+    });
 
     const regId = p.regId || t;
     const ticketDownloadToken = generateDownloadToken(regId, "ticket");
@@ -245,39 +283,11 @@ export async function issueTicket(
       notifications.resendCount = (notifications.resendCount || 0) + 1;
     }
 
-    // 3. Save or update Firestore registration
+    // 3. Update notification delivery status in Firestore
     if (p.regId) {
-      const existing = await getRegistrationFromFirestore(p.regId);
-      if (existing) {
-        await updateRegistrationInFirestore(p.regId, {
-          name: p.name,
-          ...(athleteEmail ? { email: athleteEmail } : {}),
-          category: p.category,
-          fee: p.amount,
-          status: "Paid",
-          utr: p.utr,
-          ticketNo: t,
-          ticketUrl: url,
-          notifications,
-          ...(isTest ? { isTest: true } : {}),
-        });
-      } else {
-        await saveRegistrationToFirestore({
-          regId: p.regId,
-          name: p.name,
-          phone: p.phone,
-          email: p.email || "",
-          category: p.category,
-          fee: p.amount,
-          status: "Paid",
-          source: p.paymentMode || "Ticket Desk",
-          utr: p.utr,
-          ticketNo: t,
-          ticketUrl: url,
-          notifications,
-          ...(isTest ? { isTest: true } : {}),
-        });
-      }
+      await updateRegistrationInFirestore(p.regId, {
+        notifications,
+      });
     }
   };
 

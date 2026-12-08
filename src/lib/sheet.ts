@@ -20,7 +20,7 @@ export async function toSheet(action: SheetAction, data: Record<string, string |
 
 async function once(url: string, action: SheetAction, data: Record<string, string | number>): Promise<Record<string, unknown> | null> {
   try {
-    const signal = AbortSignal.timeout(20_000); // Apps Script replies in 0.5–10 s
+    const signal = AbortSignal.timeout(10_000); // Apps Script replies in 0.5–10 s
     let res = await fetch(url, {
       method: "POST",
       // text/plain avoids an extra preflight hop on Apps Script; the body is still JSON
